@@ -1,69 +1,93 @@
-<div align="center">
+# 🚗 Real-Time Lane Tracking System (Görüntü İşleme Tabanlı Şerit Takibi)
 
-# 🚗 Advanced Lane Detection System
-### Robust Real-Time Lane Tracking with Computer Vision
+![Python](https://img.shields.io/badge/Python-3.x-blue?style=flat&logo=python)
+![OpenCV](https://img.shields.io/badge/OpenCV-4.x-green?style=flat&logo=opencv)
+![Status](https://img.shields.io/badge/Status-Completed-success)
 
-![Python](https://img.shields.io/badge/Python-3.x-blue?style=for-the-badge&logo=python&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV-4.x-green?style=for-the-badge&logo=opencv&logoColor=white)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-grey?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
+> **Proje Sahibi:** Enes Faruk Erkmen (220309007)
+
+Bu proje, otonom sürüş sistemlerinin en temel bileşeni olan **Şerit Takip Sistemi**'ni (Lane Departure Warning System), derin öğrenme modellerine ihtiyaç duymadan, saf görüntü işleme teknikleri ve istatistiksel filtreleme yöntemleri kullanarak gerçekleştirmektedir.
+
+## 🎯 Projenin Amacı ve Problem Tanımı
+
+Otonom araçlarda şerit takibini kararlı (robust) bir şekilde gerçekleştirmek hedeflenmiştir. Geliştirilen algoritma aşağıdaki zorlukları çözmek üzerine kurgulanmıştır:
+* **Değişken Işık Koşulları:** Gölgeler ve ani güneş parlamaları.
+* **Yol Kusurları:** Kesikli (dashed) şeritlerin algılanması.
+* **Video Titremesi:** Kareler arası (frame-by-frame) tutarsızlıklar ve titremeler (flickering).
+
+Proje, standart bir işlemci (CPU) üzerinde gerçek zamanlı çalışacak şekilde optimize edilmiştir.
+
+---
+
+## ⚙️ Algoritma Mimarisi (Pipeline)
+
+Sistem 5 ana aşamadan oluşmaktadır:
+
+### 1. Ön İşleme: RGB -> HLS Dönüşümü
+Klasik RGB renk uzayı ışık değişimlerinden çok etkilendiği için **HLS (Hue, Lightness, Saturation)** renk uzayı kullanılmıştır.
+* **Beyaz Şeritler:** Yüksek parlaklık (Lightness) değerine göre filtrelenir.
+* **Sarı Şeritler:** Işık şiddetinden bağımsız olarak "Renk Özü" (Hue) ile yakalanır.
+* **Morfolojik İşlem:** Kesikli şeritleri bütünleştirmek için `Morphological Close` işlemi uygulanır.
 
 <p align="center">
-  <img src="screenshots/result_preview.png" alt="Lane Detection Result" width="600"/>
+  <img src="assets/mask_hls.png" width="45%" alt="HLS Maskeleme">
 </p>
 
-*Otonom sürüş sistemleri için geliştirilmiş; gölgeli yollarda, kesik şeritlerde ve değişken ışık koşullarında çalışan kararlı (robust) şerit takip algoritması.*
+### 2. ROI (Region of Interest) ve Kenar Tespiti
+Görüntüdeki gereksiz detaylar (gökyüzü, çevre) işlem yükü oluşturmaması için **Trapezoid (Yamuk)** maske ile filtrelenir. Ardından `Canny` algoritması ile keskin renk geçişleri (gradyanlar) tespit edilir.
 
-[Özellikler](#-key-features) • [Kurulum](#-installation) • [Algoritma](#-algorithm-pipeline) • [İletişim](#-contact)
+<p align="center">
+  <img src="assets/roi.png" width="45%" alt="ROI ve Kenar Tespiti">
+</p>
 
-</div>
+### 3. Hough Dönüşümü ve Çizgi Oluşturma
+Tespit edilen kenar noktaları `Probabilistic Hough Transform` kullanılarak vektörel doğrulara dönüştürülür. Gürültüyü önlemek için `Min Line Length` ve kesikli şeritleri birleştirmek için `Max Line Gap` parametreleri optimize edilmiştir.
 
----
+<p align="center">
+  <img src="assets/hough.png" width="45%" alt="Hough Çizgileri">
+</p>
 
-## 💡 Project Overview (Proje Özeti)
+### 4. Filtreleme ve Konumlandırma
+Hough dönüşümünden gelen yüzlerce çizgi arasından anlamlı olanları seçmek için **Robust Fit** algoritması geliştirilmiştir:
+* **Eğim Filtresi:** Yatay çizgiler (gölge, köprü vb.) elenir (Slope > 0.35).
+* **Ayrıştırma:** Negatif eğimli çizgiler **Sol Şerit**, pozitif eğimli çizgiler **Sağ Şerit** olarak sınıflandırılır.
+* **Regresyon:** Seçilen noktalara "En Küçük Kareler Yöntemi" (Least Squares) uygulanarak 1. dereceden doğru oturtulur.
 
-Bu proje, otonom araçların çevresel algılama katmanının en kritik bileşeni olan **Şerit Takip Sistemi**'ni (LDWS) simüle eder. Derin öğrenme modellerinin yüksek işlemci maliyeti yerine, optimize edilmiş **Görüntü İşleme (Image Processing)** teknikleri ve **İstatistiksel Filtreleme** yöntemleri kullanılarak CPU üzerinde gerçek zamanlı (Real-Time) performans hedeflenmiştir.
-
-Klasik yöntemlerin aksine, bu projede kullanılan **HLS Renk Uzayı** ve **EMA (Exponential Moving Average)** filtresi sayesinde titremesiz ve kesintisiz bir sürüş hattı çizilir.
-
-## 🚀 Key Features (Temel Özellikler)
-
-| Özellik | Teknik Detay | Açıklama |
-| :--- | :--- | :--- |
-| **Gelişmiş Renk Analizi** | `RGB` -> `HLS` | Işık parlamalarından ve gölgelerden etkilenmeden sarı/beyaz şerit ayrımı. |
-| **Gürültü Filtreleme** | `Morphological Closing` | Kesik (dashed) şeritleri birleştirir ve asfalttaki lekeleri yok eder. |
-| **ROI Odaklanma** | `Trapezoid Masking` | Sadece yol yüzeyine odaklanarak işlemci yükünü %60 azaltır. |
-| **Akıllı Çizgi Tespiti** | `Probabilistic Hough` | Kenar noktalarını vektörel doğrulara dönüştürür. |
-| **Stabilizasyon** | `EMA Smoothing` | Kareler arası titremeyi önler, insan gözüne uygun akışkan çizim yapar. |
-| **Hafıza Modülü** | `State Preservation` | Şerit silikleşse bile sistem son başarılı konumu hatırlar. |
-
----
-
-## 🛠️ Algorithm Pipeline (Çalışma Mantığı)
-
-Sistem 5 aşamalı bir "Pipeline" üzerinden görüntüleri işler:
-
-### 1. Pre-Processing & Color Thresholding
-Görüntü BGR formatından HLS (Hue, Lightness, Saturation) formatına dönüştürülür. Bu sayede asfalt üzerindeki ağaç gölgeleri "siyah şerit" olarak algılanmaz.
-
-<div align="center">
-  <img src="screenshots/mask_hls.png" width="45%" alt="HLS Mask"/>
-  <img src="screenshots/edges.png" width="45%" alt="Canny Edges"/>
-</div>
-
-### 2. Edge Detection & ROI
-`Canny` algoritması ile gradyan geçişleri yakalanır ve `Region of Interest (ROI)` maskesi ile gökyüzü/çevre filtrelenir.
-
-### 3. Lane Fitting & Smoothing
-Elde edilen ham veriler `cv2.HoughLinesP` ile taranır. **LineTracker** sınıfı, algılanan çizgileri geçmiş karelerle kıyaslar ve `alpha=0.07` katsayısı ile yumuşatarak ekrana çizer.
+### 5. Stabilizasyon (EMA) ve Hafıza
+Video akışındaki titremeleri önlemek ve insan gözüne hitap eden akışkan bir görüntü elde etmek için **LineTracker** sınıfı geliştirilmiştir.
+* **EMA (Exponential Moving Average):** Şerit konumu anlık değişmez, geçmiş karelerin ağırlıklı ortalaması alınır.
+* **Hafıza (Memory):** Eğer bir karede şerit tespit edilemezse, sistem son başarılı konumu hatırlar.
 
 ---
 
-## 💻 Installation & Usage (Kurulum)
+## 📊 Sonuçlar
 
-Projeyi yerel makinenizde çalıştırmak için aşağıdaki adımları izleyin.
+Sistem; gölgeli yollarda, kesikli şeritlerde ve parlamalarda yüksek başarı oranıyla çalışmaktadır.
 
-### 1. Repoyu Klonlayın
-```bash
-git clone [https://github.com/KULLANICI_ADINIZ/Advanced-Lane-Detection.git](https://github.com/KULLANICI_ADINIZ/Advanced-Lane-Detection.git)
-cd Advanced-Lane-Detection
+<p align="center">
+  <img src="assets/result.png" width="80%" alt="Final Sonuç">
+</p>
+
+---
+
+## 🚀 Kurulum ve Kullanım
+
+Proje Python ve OpenCV tabanlıdır. Çalıştırmak için:
+
+1.  Gereksinimleri yükleyin:
+    ```bash
+    pip install opencv-python numpy
+    ```
+2.  Projeyi klonlayın ve dizine gidin.
+3.  Uygulamayı başlatın:
+    ```bash
+    python main.py
+    ```
+
+---
+
+## 🔮 Gelecek Çalışmalar
+* Keskin virajlar için 2. derece (parabolik) regresyon eklenmesi.
+* Gece sürüşü için dinamik eşik değeri (dynamic thresholding) algoritması.
+
+---
